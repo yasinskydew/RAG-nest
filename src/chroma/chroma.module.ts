@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
-import { chromaProvider } from './chroma.provider';
+import {
+  chromaClientProvider,
+  chromaCollectionProvider,
+} from './chroma.provider.js';
+import { CHROMA_CLIENT, CHROMA_COLLECTION } from './chroma.constants.js';
 
 @Module({
-    providers: [chromaProvider],
-    exports: [chromaProvider]
+  providers: [chromaClientProvider, chromaCollectionProvider],
+  exports: [CHROMA_CLIENT, CHROMA_COLLECTION],
 })
 export class ChromaModule {}

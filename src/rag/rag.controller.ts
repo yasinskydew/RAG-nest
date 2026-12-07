@@ -1,34 +1,32 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Post,
+} from '@nestjs/common';
+import { ZodError } from 'zod';
+import { askRagSchema, type AskRagDto } from './dto/ask-rag.dto.js';
 import { RagService } from './rag.service.js';
-import { CreateRagDto } from './dto/create-rag.dto.js';
-import { UpdateRagDto } from './dto/update-rag.dto.js';
 
 @Controller('rag')
 export class RagController {
   constructor(private readonly ragService: RagService) {}
 
-  @Post()
-  create(@Body() createRagDto: CreateRagDto) {
-    return this.ragService.create(createRagDto);
+  @Post('ingest')
+  ingest() {
+    return this.ragService.ingest();
   }
 
-  @Get()
-  findAll() {
-    return this.ragService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.ragService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateRagDto: UpdateRagDto) {
-    return this.ragService.update(+id, updateRagDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.ragService.remove(+id);
+  @Post('ask')
+  ask(@Body() body: unknown) {
+    try {
+      const dto: AskRagDto = askRagSchema.parse(body);
+      return this.ragService.ask(dto);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        throw new BadRequestException(error.issues);
+      }
+      throw error;
+    }
   }
 }

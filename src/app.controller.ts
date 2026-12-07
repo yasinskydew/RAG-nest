@@ -1,17 +1,12 @@
-import { Controller, Get, Inject } from '@nestjs/common';
-import { AppService } from './app.service';
-import { ChromaClient } from 'chromadb';
-import { v4 as uuidv4 } from 'uuid';
+import { Controller, Get } from '@nestjs/common';
+import { AppService } from './app.service.js';
 
 @Controller()
 export class AppController {
-  constructor(
-    private readonly appService: AppService,
-    @Inject('CHROMA_CONNECTION') private readonly chromaDB: ChromaClient
-  ) {}
+  constructor(private readonly appService: AppService) {}
 
   @Get()
   getHello(): string {
-    return this.appService.getHello()
+    return this.appService.getHello();
   }
 }
