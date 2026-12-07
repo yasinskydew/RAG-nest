@@ -6,23 +6,18 @@ import {
 } from '@nestjs/common';
 import { AiService } from '@nestjs/ai';
 import { ChromaClient, type Collection } from 'chromadb';
+import type { ModelMessage } from 'ai';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import {
   CHROMA_CLIENT,
   CHROMA_COLLECTION,
   COLLECTION_NAME,
 } from '../chroma/chroma.constants.js';
 import type { AskRagDto } from './dto/ask-rag.dto.js';
-import { loadStemmedCorpus, stemText } from './corpus.util.js';
-
-export type RagSource = {
-  id: string;
-  factor?: string;
-  source?: string;
-  lang?: string;
-  distance?: number;
-  document: string;
-};
+import { loadStemmedCorpus } from './corpus.util.js';
+import { ChatMemoryService } from './chat-memory.service.js';
+import type { RagSource } from './rag.types.js';
 
 @Injectable()
 export class RagService {
@@ -30,10 +25,25 @@ export class RagService {
 
   private collection: Collection;
 
+  private readonly instructions = [
+    'You are a friendly Twelve-Factor App assistant.',
+    'Speak naturally and warmly, like a helpful colleague.',
+    'You work in a ReAct loop: think, then call tools when you need facts, then answer.',
+    'For questions about twelve-factor practices, call search_twelve_factor before answering.',
+    'You may call the tool more than once with refined queries if the first results are weak.',
+    'For greetings or "who are you" questions, introduce yourself and explain that you can explain the 12 factors and answer follow-ups in this chat thread — do not call tools.',
+    'Use conversation history: resolve pronouns and follow-ups from previous turns.',
+    'Cite relevant factor names when useful.',
+    'Never invent twelve-factor rules that are not supported by tool results.',
+    'Answer in the same language as the latest user message.',
+    'Keep answers clear and concise.',
+  ].join(' ');
+
   constructor(
     @Inject(CHROMA_CLIENT) private readonly chroma: ChromaClient,
     @Inject(CHROMA_COLLECTION) collection: Collection,
     private readonly ai: AiService,
+    private readonly memory: ChatMemoryService,
   ) {
     this.collection = collection;
   }
@@ -70,68 +80,69 @@ export class RagService {
       throw new BadRequestException('question is required');
     }
 
-    const nResults = dto.nResults ?? 3;
-    const queryText = stemText(question);
+    const threadId = dto.threadId?.trim() || randomUUID();
+    const history = this.memory.get(threadId);
+    const messages: ModelMessage[] = [
+      ...history,
+      { role: 'user', content: question },
+    ];
 
-    const results = await this.collection.query({
-      queryTexts: [queryText],
-      nResults,
-      include: ['documents', 'metadatas', 'distances'],
+    const result = await this.ai.generateText({
+      label: 'rag-react',
+      instructions: this.instructions,
+      messages,
+      tools: ['search_twelve_factor'],
+      maxSteps: 5,
+      maxOutputTokens: 800,
     });
 
-    const sources = this.mapSources(results);
-    if (sources.length === 0) {
-      return {
-        answer: 'Недостаточно контекста в индексе 12factor для ответа.',
-        sources: [],
-      };
-    }
+    this.memory.set(threadId, [...messages, ...result.responseMessages]);
 
-    const context = sources
-      .map(
-        (source, index) =>
-          `[${index + 1}] factor=${source.factor ?? 'unknown'} source=${source.source ?? 'unknown'}\n${source.document}`,
-      )
-      .join('\n\n');
-
-    const { text } = await this.ai.generateText({
-      label: 'rag-ask',
-      instructions: [
-        'You are a Twelve-Factor App assistant.',
-        'Answer ONLY using the provided context.',
-        'If the context is insufficient, say you do not know.',
-        'Cite relevant factor names when possible.',
-        'Answer in the same language as the question.',
-        'Keep the answer concise.',
-      ].join(' '),
-      prompt: `Context:\n${context}\n\nQuestion: ${question}`,
-      maxOutputTokens: 600,
-    });
+    const sources = this.extractSources(result.toolResults);
+    const steps = result.steps.map((step) => ({
+      index: step.index,
+      finishReason: step.finishReason,
+      tools: step.toolCalls.map((call) => call.toolName),
+    }));
 
     return {
-      answer: text,
+      threadId,
+      answer: result.text,
       sources,
+      steps,
     };
   }
 
-  private mapSources(results: Awaited<ReturnType<Collection['query']>>): RagSource[] {
-    const ids = results.ids[0] ?? [];
-    const documents = results.documents?.[0] ?? [];
-    const metadatas = results.metadatas?.[0] ?? [];
-    const distances = results.distances?.[0] ?? [];
+  clearThread(threadId: string) {
+    const cleared = this.memory.clear(threadId);
+    return { threadId, cleared };
+  }
 
-    return ids.map((id, index) => {
-      const metadata = metadatas[index] ?? {};
-      return {
-        id,
-        factor:
-          typeof metadata.factor === 'string' ? metadata.factor : undefined,
-        source:
-          typeof metadata.source === 'string' ? metadata.source : undefined,
-        lang: typeof metadata.lang === 'string' ? metadata.lang : undefined,
-        distance: distances[index] ?? undefined,
-        document: documents[index] ?? '',
-      };
+  private extractSources(
+    toolResults: Array<{
+      toolName: string;
+      output?: unknown;
+    }>,
+  ): RagSource[] {
+    const sources: RagSource[] = [];
+
+    for (const toolResult of toolResults) {
+      if (toolResult.toolName !== 'search_twelve_factor') {
+        continue;
+      }
+      const output = toolResult.output as { sources?: RagSource[] } | undefined;
+      if (output?.sources?.length) {
+        sources.push(...output.sources);
+      }
+    }
+
+    const seen = new Set<string>();
+    return sources.filter((source) => {
+      if (seen.has(source.id)) {
+        return false;
+      }
+      seen.add(source.id);
+      return true;
     });
   }
 }

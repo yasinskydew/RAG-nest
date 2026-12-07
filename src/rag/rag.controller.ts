@@ -2,6 +2,8 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
+  Param,
   Post,
 } from '@nestjs/common';
 import { ZodError } from 'zod';
@@ -28,5 +30,10 @@ export class RagController {
       }
       throw error;
     }
+  }
+
+  @Delete('threads/:threadId')
+  clearThread(@Param('threadId') threadId: string) {
+    return this.ragService.clearThread(threadId);
   }
 }
