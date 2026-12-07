@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Twelve-Factor Chat</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/chat/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="top">
+        <div>
+          <p class="eyebrow">RAG · ReAct · SSE</p>
+          <h1>Twelve-Factor Assistant</h1>
+        </div>
+        <div class="meta">
+          <span id="threadLabel">новый чат</span>
+          <button type="button" id="newChat" class="ghost">Новый чат</button>
+        </div>
+      </header>
+
+      <section id="messages" class="messages" aria-live="polite"></section>
+
+      <form id="chatForm" class="composer">
+        <textarea
+          id="question"
+          rows="2"
+          placeholder="Спросите про 12factor… например: что такое config?"
+          required
+        ></textarea>
+        <button type="submit" id="send">Отправить</button>
+      </form>
+    </main>
+
+    <script src="/chat/chat.js" type="module"></script>
+  </body>
+</html>

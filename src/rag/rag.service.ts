@@ -74,18 +74,27 @@ export class RagService {
     return { upserted: chunks.length, count };
   }
 
-  async ask(dto: AskRagDto) {
+  private prepareMessages(dto: AskRagDto): {
+    threadId: string;
+    question: string;
+    messages: ModelMessage[];
+  } {
     const question = dto.question.trim();
     if (!question) {
       throw new BadRequestException('question is required');
     }
 
     const threadId = dto.threadId?.trim() || randomUUID();
-    const history = this.memory.get(threadId);
     const messages: ModelMessage[] = [
-      ...history,
+      ...this.memory.get(threadId),
       { role: 'user', content: question },
     ];
+
+    return { threadId, question, messages };
+  }
+
+  async ask(dto: AskRagDto) {
+    const { threadId, messages } = this.prepareMessages(dto);
 
     const result = await this.ai.generateText({
       label: 'rag-react',
@@ -113,12 +122,39 @@ export class RagService {
     };
   }
 
+  streamAsk(dto: AskRagDto) {
+    const { threadId, messages } = this.prepareMessages(dto);
+
+    const stream = this.ai.streamText({
+      label: 'rag-react-sse',
+      instructions: this.instructions,
+      messages,
+      tools: ['search_twelve_factor'],
+      maxSteps: 5,
+      maxOutputTokens: 800,
+    });
+
+    void stream.result
+      .then((result) => {
+        this.memory.set(threadId, [...messages, ...result.responseMessages]);
+      })
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `SSE stream failed for thread ${threadId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      });
+
+    return { threadId, stream };
+  }
+
   clearThread(threadId: string) {
     const cleared = this.memory.clear(threadId);
     return { threadId, cleared };
   }
 
-  private extractSources(
+  extractSources(
     toolResults: Array<{
       toolName: string;
       output?: unknown;

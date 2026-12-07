@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ServeStaticModule } from '@nestjs/serve-static';
 import { AiModule } from '@nestjs/ai';
 import { createGoogle } from '@ai-sdk/google';
 import { AppController } from './app.controller.js';
@@ -46,6 +47,11 @@ import { resolveGeminiApiKey, validateEnv } from './config/env.schema.js';
           },
         };
       },
+    }),
+    ServeStaticModule.forRoot({
+      rootPath: path.resolve(process.cwd(), 'public'),
+      serveRoot: '/chat',
+      exclude: ['/rag/(.*)'],
     }),
     ChromaModule,
     RagModule,
