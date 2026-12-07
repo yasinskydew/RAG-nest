@@ -3,7 +3,7 @@ import { AgentFunction } from '@nestjs/ai';
 import type { Collection } from 'chromadb';
 import { z } from 'zod';
 import { CHROMA_COLLECTION } from '../chroma/chroma.constants.js';
-import { stemText } from './corpus.util.js';
+import { stemText } from './data-bank.util.js';
 import type { RagSource } from './rag.types.js';
 
 const searchInputSchema = z.object({
@@ -33,7 +33,7 @@ export class RagTools {
   @AgentFunction({
     name: 'search_twelve_factor',
     description:
-      'Search the Twelve-Factor knowledge base. Use for questions about the 12 factors, practices, and definitions. Call again with a refined query if needed.',
+      'Search the Twelve-Factor data bank. Use for questions about the 12 factors, practices, and definitions. Call again with a refined query if needed.',
     inputSchema: searchInputSchema,
   })
   async searchTwelveFactor(

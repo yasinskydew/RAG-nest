@@ -1,132 +1,123 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# RAG-nest
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Обучающий проект: **RAG на NestJS + Chroma + Gemini** с ReAct-агентом, in-memory сессиями и SSE-чатом.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Цель — разобрать на практике пайплайн retrieval-augmented generation: банк данных → чанки → embeddings → векторный поиск → tool-calling → ответ LLM в рамках диалога.
 
-## Description
+## Цели проекта
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Понять, как устроен RAG end-to-end на основе NestJS
+- Научиться индексировать markdown-банк данных в Chroma (`DefaultEmbeddingFunction`)
+- Собрать ReAct-цикл: модель сама вызывает `search_twelve_factor`, когда нужны факты
+- Добавить session memory по `threadId` и стриминг ответа (SSE)
+- Сделать простой UI чата через `@nestjs/serve-static`
 
-## Project setup
+Проект учебный: не production-ready (история in-memory, без auth/SSO, без персистентного store).
 
-```bash
-$ yarn install
-```
+## Стек
 
-## Compile and run the project
+- NestJS 12 (ESM) + `@nestjs/ai` + `@ai-sdk/google` (Gemini)
+- ChromaDB (Docker) + `@chroma-core/default-embed`
+- Zod / ConfigModule
+- Static chat UI + SSE
+
+## Источник данных
+
+Банк данных для embeddings — [heroku/12factor](https://github.com/heroku/12factor) (`content/en` и `content/ru`), локально в `data/12factor/`.
+
+## Roadmap запуска
+
+### 1. Зависимости
 
 ```bash
-# development
-$ yarn run start
-
-# watch mode
-$ yarn run start:dev
-
-# production mode
-$ yarn run start:prod
+yarn install
+# или
+npm install
 ```
 
-## Run tests
+### 2. Переменные окружения
+
+Скопируй `.env.example` → `.env` в корне проекта и заполни:
+
+```env
+PORT=3000
+CHROMA_HOST=localhost
+CHROMA_PORT=8000
+
+CHAT_MODEL_API_KEY=your_gemini_key
+CHAT_MODEL=gemini-2.0-flash
+CHAT_MODEL_PROVIDER=google_genai
+# GEMINI_API_KEY=...   # fallback, если нет CHAT_MODEL_API_KEY
+```
+
+Ключ: [Google AI Studio](https://aistudio.google.com/apikey).
+
+### 3. Chroma
 
 ```bash
-# unit tests
-$ yarn run test
-
-# e2e tests
-$ yarn run test:e2e
-
-# test coverage
-$ yarn run test:cov
+docker compose up -d
 ```
 
-## Deployment
+Admin UI: http://localhost:8001  
+В Setup connection string: `http://server:8000` (не `localhost` из контейнера admin).
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### 4. Индексация банка данных
 
 ```bash
-$ yarn install -g @nestjs/mau
-$ mau deploy
+yarn embed
+# или
+npm run embed
+# или после старта API:
+# POST http://localhost:3000/rag/ingest
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+### 5. Запуск приложения
 
 ```bash
-$ npx @nestjs/observe link
+yarn start:dev
+# или
+npm run start:dev
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+- Chat UI: http://localhost:3000/chat/
+- Health: http://localhost:3000/health
 
-Or do it by hand:
+### 6. API (кратко)
+
+| Method | Path | Описание |
+| --- | --- | --- |
+| `POST` | `/rag/ingest` | Переиндексация EN+RU банка данных |
+| `POST` | `/rag/ask` | ReAct Q&A, JSON (`threadId` опционален) |
+| `POST` | `/rag/chat/stream` | То же со SSE (`meta` → `token*` → `done`) |
+| `DELETE` | `/rag/threads/:threadId` | Очистить сессию |
+
+Пример:
 
 ```bash
-$ yarn install @nestjs/observe
+curl -s -X POST http://localhost:3000/rag/ask \
+  -H 'content-type: application/json' \
+  -d '{"question":"Что такое config?"}'
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+Follow-up в той же сессии — передай `threadId` из ответа.
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+## Архитектура (кратко)
 
-## Resources
+```text
+MD data bank → chunk + stem → Chroma
+                ↑
+User → /rag/ask|stream → Gemini ReAct → tool search_twelve_factor
+                ↓
+         in-memory thread history
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+## Ссылки
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- Данные: [github.com/heroku/12factor](https://github.com/heroku/12factor)
+- NestJS Docs: [docs.nestjs.com](https://docs.nestjs.com) · [github.com/nestjs/docs.nestjs.com](https://github.com/nestjs/docs.nestjs.com)
+- Репозиторий: [github.com/yasinskydew/RAG-nest](https://github.com/yasinskydew/RAG-nest)
+- Автор: [LinkedIn — Vladimir Yasinsky](https://www.linkedin.com/in/vladimir-yasinsky-810771173)
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Учебный / demo-проект. Банк данных 12factor — MIT ([heroku/12factor](https://github.com/heroku/12factor)).

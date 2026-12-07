@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { ChromaClient } from 'chromadb';
-import { loadStemmedCorpus } from '../src/rag/corpus.util.js';
+import { loadStemmedDataBank } from '../src/rag/data-bank.util.js';
 import { COLLECTION_NAME } from '../src/chroma/chroma.constants.js';
 
 const setToChroma = async (
-  chunks: ReturnType<typeof loadStemmedCorpus>,
+  chunks: ReturnType<typeof loadStemmedDataBank>,
 ) => {
   const client = new ChromaClient({
     host: 'localhost',
@@ -33,8 +33,8 @@ const setToChroma = async (
 };
 
 export const embed = async () => {
-  const corpusRoot = path.resolve(import.meta.dirname, '../data/12factor');
-  const stemmedChunks = loadStemmedCorpus(corpusRoot);
+  const dataBankRoot = path.resolve(import.meta.dirname, '../data/12factor');
+  const stemmedChunks = loadStemmedDataBank(dataBankRoot);
   const count = await setToChroma(stemmedChunks);
 
   console.log(

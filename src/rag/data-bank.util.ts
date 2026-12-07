@@ -4,7 +4,7 @@ import { stemmer } from 'stemmer';
 
 export const CHUNK_SIZE = 800;
 export const CHUNK_OVERLAP = 150;
-export const CORPUS_LANGS = ['en', 'ru'] as const;
+export const DATA_BANK_LANGS = ['en', 'ru'] as const;
 
 export type DocumentChunk = {
   id: string;
@@ -101,14 +101,14 @@ export const parseMarkdownFolder = (
   return documents;
 };
 
-export const loadStemmedCorpus = (
-  corpusRoot = path.resolve(process.cwd(), 'data/12factor'),
-  langs: readonly string[] = CORPUS_LANGS,
+export const loadStemmedDataBank = (
+  dataBankRoot = path.resolve(process.cwd(), 'data/12factor'),
+  langs: readonly string[] = DATA_BANK_LANGS,
 ): DocumentChunk[] => {
   const documents: DocumentChunk[] = [];
 
   for (const lang of langs) {
-    const folderPath = path.join(corpusRoot, lang);
+    const folderPath = path.join(dataBankRoot, lang);
     if (!fs.existsSync(folderPath)) {
       continue;
     }

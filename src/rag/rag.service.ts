@@ -15,7 +15,7 @@ import {
   COLLECTION_NAME,
 } from '../chroma/chroma.constants.js';
 import type { AskRagDto } from './dto/ask-rag.dto.js';
-import { loadStemmedCorpus } from './corpus.util.js';
+import { loadStemmedDataBank } from './data-bank.util.js';
 import { ChatMemoryService } from './chat-memory.service.js';
 import type { RagSource } from './rag.types.js';
 
@@ -49,8 +49,8 @@ export class RagService {
   }
 
   async ingest() {
-    const corpusRoot = path.resolve(process.cwd(), 'data/12factor');
-    const chunks = loadStemmedCorpus(corpusRoot);
+    const dataBankRoot = path.resolve(process.cwd(), 'data/12factor');
+    const chunks = loadStemmedDataBank(dataBankRoot);
 
     try {
       await this.chroma.deleteCollection({ name: COLLECTION_NAME });
