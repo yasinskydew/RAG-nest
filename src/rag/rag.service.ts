@@ -3,12 +3,19 @@ import {
   Inject,
   Injectable,
   Logger,
+  type MessageEvent,
 } from '@nestjs/common';
-import { AiService } from '@nestjs/ai';
+import {
+  AiService,
+  type AiStep,
+  type AiTextResult,
+  type AiTextStream,
+} from '@nestjs/ai';
 import { ChromaClient, type Collection } from 'chromadb';
 import type { ModelMessage } from 'ai';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { catchError, defer, EMPTY, finalize, from, Observable, of } from 'rxjs';
 import {
   CHROMA_CLIENT,
   CHROMA_COLLECTION,
@@ -98,55 +105,99 @@ export class RagService {
 
     const result = await this.ai.generateText({
       label: 'rag-react',
-      instructions: this.instructions,
-      messages,
-      tools: ['search_twelve_factor'],
-      maxSteps: 5,
-      maxOutputTokens: 800,
+      ...this.reactCallOptions(messages),
     });
 
     this.memory.set(threadId, [...messages, ...result.responseMessages]);
 
-    const sources = this.extractSources(result.toolResults);
-    const steps = result.steps.map((step) => ({
-      index: step.index,
-      finishReason: step.finishReason,
-      tools: step.toolCalls.map((call) => call.toolName),
-    }));
-
     return {
       threadId,
       answer: result.text,
-      sources,
-      steps,
+      sources: this.extractSources(result.toolResults),
+      steps: this.mapSteps(result.steps),
     };
   }
 
-  streamAsk(dto: AskRagDto) {
+  streamAsk(dto: AskRagDto, signal: AbortSignal): Observable<MessageEvent> {
     const { threadId, messages } = this.prepareMessages(dto);
 
-    const stream = this.ai.streamText({
-      label: 'rag-react-sse',
-      instructions: this.instructions,
-      messages,
-      tools: ['search_twelve_factor'],
-      maxSteps: 5,
-      maxOutputTokens: 800,
-    });
+    return defer(() => {
+      const stream = this.ai.streamText({
+        label: 'rag-react-sse',
+        ...this.reactCallOptions(messages),
+        abortSignal: signal,
+      });
 
-    void stream.result
-      .then((result) => {
-        this.memory.set(threadId, [...messages, ...result.responseMessages]);
-      })
-      .catch((error: unknown) => {
+      return from(this.iterateAskStream(stream, threadId, messages)).pipe(
+        finalize(() => stream.abort('unsubscribed')),
+      );
+    }).pipe(
+      catchError((error: unknown) => {
+        if (signal.aborted) {
+          return EMPTY;
+        }
+
         this.logger.warn(
           `SSE stream failed for thread ${threadId}: ${
             error instanceof Error ? error.message : String(error)
           }`,
         );
-      });
 
-    return { threadId, stream };
+        return of(
+          this.toSseEvent('error', {
+            message:
+              error instanceof Error ? error.message : 'Stream failed',
+          }),
+        );
+      }),
+    );
+  }
+
+  private reactCallOptions(messages: ModelMessage[]) {
+    return {
+      instructions: this.instructions,
+      messages,
+      tools: ['search_twelve_factor'] as const,
+      maxSteps: 5,
+      maxOutputTokens: 800,
+    };
+  }
+
+  private async *iterateAskStream(
+    stream: AiTextStream,
+    threadId: string,
+    messages: ModelMessage[],
+  ): AsyncGenerator<MessageEvent> {
+    yield this.toSseEvent('meta', { threadId });
+
+    for await (const text of stream.textStream) {
+      yield this.toSseEvent('token', { text });
+    }
+
+    const result = await stream.result;
+    this.memory.set(threadId, [...messages, ...result.responseMessages]);
+    yield this.toSseEvent('done', this.toAskPayload(threadId, result));
+  }
+
+  private toAskPayload(threadId: string, result: AiTextResult) {
+    return {
+      threadId,
+      answer: result.text,
+      sources: this.extractSources(result.toolResults),
+      steps: this.mapSteps(result.steps),
+    };
+  }
+
+  private mapSteps(steps: AiStep[]) {
+    return steps.map((step) => ({
+      index: step.index,
+      finishReason: step.finishReason,
+      tools: step.toolCalls.map((call) => call.toolName),
+    }));
+  }
+
+  private toSseEvent(type: string, data: object): MessageEvent {
+    return { type, data };
   }
 
   clearThread(threadId: string) {

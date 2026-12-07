@@ -1,0 +1,12 @@
+Third-party notices
+===================
+
+Twelve-Factor App methodology text
+----------------------------------
+Source: https://github.com/heroku/12factor
+Local copy: data/12factor/
+Copyright (c) 2012 Adam Wiggins
+License: MIT (see data/12factor/LICENSE)
+
+This project redistributes a substantial portion of that documentation
+(English and Russian markdown content) for educational RAG / embedding demos.

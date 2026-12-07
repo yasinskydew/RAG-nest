@@ -21,9 +21,12 @@
 - Zod / ConfigModule
 - Static chat UI + SSE
 
-## Источник данных
+## Источник данных / Attribution
 
-Банк данных для embeddings — [heroku/12factor](https://github.com/heroku/12factor) (`content/en` и `content/ru`), локально в `data/12factor/`.
+Банк данных для embeddings — [The Twelve-Factor App](https://github.com/heroku/12factor) (`content/en` и `content/ru`), локально в `data/12factor/`.
+
+**Copyright (c) 2012 Adam Wiggins.** Распространяется по лицензии **MIT**.  
+Полный текст лицензии: [`data/12factor/LICENSE`](data/12factor/LICENSE). Сводка third-party: [`NOTICE`](NOTICE).
 
 ## Roadmap запуска
 
@@ -120,4 +123,5 @@ User → /rag/ask|stream → Gemini ReAct → tool search_twelve_factor
 
 ## License
 
-Учебный / demo-проект. Банк данных 12factor — MIT ([heroku/12factor](https://github.com/heroku/12factor)).
+- Код этого репозитория: учебный / demo-проект.
+- Банк данных 12factor: **MIT**, Copyright (c) 2012 Adam Wiggins — см. [`data/12factor/LICENSE`](data/12factor/LICENSE) и [`NOTICE`](NOTICE).

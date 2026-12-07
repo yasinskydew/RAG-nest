@@ -58,10 +58,6 @@ const resetChat = async () => {
   localStorage.removeItem(THREAD_KEY);
   messagesEl.replaceChildren();
   refreshThreadLabel();
-  appendBubble(
-    'bot',
-    'Привет! Я ассистент по Twelve-Factor. Могу объяснить факторы и отвечать с учётом истории этого чата.',
-  );
 };
 
 const readSse = async (response, handlers) => {
@@ -170,7 +166,3 @@ questionEl.addEventListener('keydown', (event) => {
 });
 
 refreshThreadLabel();
-appendBubble(
-  'bot',
-  'Привет! Я ассистент по Twelve-Factor. Могу объяснить факторы и отвечать с учётом истории этого чата.',
-);
