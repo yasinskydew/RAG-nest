@@ -1,0 +1,25 @@
+services:
+  server:
+    container_name: chromadb
+    image: chromadb/chroma
+    volumes:
+      - chroma_data:/data
+    ports:
+      - "8000:8000"
+    networks:
+      - net
+  admin-ui:
+    container_name: chroma-ui
+    image: fengzhichao/chromadb-admin:latest
+    ports:
+      - "8001:3001"
+    networks:
+      - net
+    depends_on:
+      - server
+
+networks:
+  net:
+
+volumes:
+  chroma_data:
