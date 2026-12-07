@@ -8,7 +8,7 @@ export const chromaProvider = {
         host: 'localhost',
         port: 8000,
       });
-      client.heartbeat()
+      await client.heartbeat()
 
       return client;
     } catch (err) {

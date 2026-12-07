@@ -17,6 +17,9 @@ services:
       - net
     depends_on:
       - server
+    # In Setup use connection string http://server:8000
+    # (or http://chromadb:8000). Do NOT use localhost:8000 —
+    # that points inside the admin container, not Chroma.
 
 networks:
   net:
