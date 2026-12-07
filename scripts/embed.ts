@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { ChromaClient } from 'chromadb';
-import {
-  loadStemmedCorpus,
-} from '../src/rag/corpus.util.js';
+import { loadStemmedCorpus } from '../src/rag/corpus.util.js';
 import { COLLECTION_NAME } from '../src/chroma/chroma.constants.js';
 
 const setToChroma = async (
@@ -15,11 +13,16 @@ const setToChroma = async (
 
   await client.heartbeat();
 
+  try {
+    await client.deleteCollection({ name: COLLECTION_NAME });
+  } catch {
+    // collection may not exist yet
+  }
+
   const collection = await client.getOrCreateCollection({
     name: COLLECTION_NAME,
   });
 
-  await collection.delete({});
   await collection.upsert({
     ids: chunks.map((chunk) => chunk.id),
     documents: chunks.map((chunk) => chunk.text),
@@ -30,8 +33,8 @@ const setToChroma = async (
 };
 
 export const embed = async () => {
-  const dataFolder = path.resolve(import.meta.dirname, '../data/12factor/en');
-  const stemmedChunks = loadStemmedCorpus(dataFolder);
+  const corpusRoot = path.resolve(import.meta.dirname, '../data/12factor');
+  const stemmedChunks = loadStemmedCorpus(corpusRoot);
   const count = await setToChroma(stemmedChunks);
 
   console.log(

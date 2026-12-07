@@ -5,9 +5,13 @@ import {
   Logger,
 } from '@nestjs/common';
 import { AiService } from '@nestjs/ai';
-import type { Collection } from 'chromadb';
+import { ChromaClient, type Collection } from 'chromadb';
 import path from 'node:path';
-import { CHROMA_COLLECTION } from '../chroma/chroma.constants.js';
+import {
+  CHROMA_CLIENT,
+  CHROMA_COLLECTION,
+  COLLECTION_NAME,
+} from '../chroma/chroma.constants.js';
 import type { AskRagDto } from './dto/ask-rag.dto.js';
 import { loadStemmedCorpus, stemText } from './corpus.util.js';
 
@@ -15,6 +19,7 @@ export type RagSource = {
   id: string;
   factor?: string;
   source?: string;
+  lang?: string;
   distance?: number;
   document: string;
 };
@@ -23,19 +28,30 @@ export type RagSource = {
 export class RagService {
   private readonly logger = new Logger(RagService.name);
 
+  private collection: Collection;
+
   constructor(
-    @Inject(CHROMA_COLLECTION) private readonly collection: Collection,
+    @Inject(CHROMA_CLIENT) private readonly chroma: ChromaClient,
+    @Inject(CHROMA_COLLECTION) collection: Collection,
     private readonly ai: AiService,
-  ) {}
+  ) {
+    this.collection = collection;
+  }
 
   async ingest() {
-    const dataFolder = path.resolve(
-      process.cwd(),
-      'data/12factor/en',
-    );
-    const chunks = loadStemmedCorpus(dataFolder);
+    const corpusRoot = path.resolve(process.cwd(), 'data/12factor');
+    const chunks = loadStemmedCorpus(corpusRoot);
 
-    await this.collection.delete({});
+    try {
+      await this.chroma.deleteCollection({ name: COLLECTION_NAME });
+    } catch {
+      // collection may not exist yet
+    }
+
+    this.collection = await this.chroma.getOrCreateCollection({
+      name: COLLECTION_NAME,
+    });
+
     await this.collection.upsert({
       ids: chunks.map((chunk) => chunk.id),
       documents: chunks.map((chunk) => chunk.text),
@@ -85,6 +101,7 @@ export class RagService {
         'Answer ONLY using the provided context.',
         'If the context is insufficient, say you do not know.',
         'Cite relevant factor names when possible.',
+        'Answer in the same language as the question.',
         'Keep the answer concise.',
       ].join(' '),
       prompt: `Context:\n${context}\n\nQuestion: ${question}`,
@@ -111,6 +128,7 @@ export class RagService {
           typeof metadata.factor === 'string' ? metadata.factor : undefined,
         source:
           typeof metadata.source === 'string' ? metadata.source : undefined,
+        lang: typeof metadata.lang === 'string' ? metadata.lang : undefined,
         distance: distances[index] ?? undefined,
         document: documents[index] ?? '',
       };

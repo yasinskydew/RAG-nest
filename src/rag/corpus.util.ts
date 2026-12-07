@@ -4,6 +4,7 @@ import { stemmer } from 'stemmer';
 
 export const CHUNK_SIZE = 800;
 export const CHUNK_OVERLAP = 150;
+export const CORPUS_LANGS = ['en', 'ru'] as const;
 
 export type DocumentChunk = {
   id: string;
@@ -65,7 +66,10 @@ export const stemChunks = (chunks: DocumentChunk[]): DocumentChunk[] =>
     },
   }));
 
-export const parseMarkdownFolder = (folderPath: string): DocumentChunk[] => {
+export const parseMarkdownFolder = (
+  folderPath: string,
+  lang: string,
+): DocumentChunk[] => {
   const files = fs
     .readdirSync(folderPath)
     .filter((file) => file.endsWith('.md'))
@@ -81,12 +85,12 @@ export const parseMarkdownFolder = (folderPath: string): DocumentChunk[] => {
 
     chunks.forEach((text, chunkIndex) => {
       documents.push({
-        id: `${factor}-${chunkIndex}`,
+        id: `${lang}-${factor}-${chunkIndex}`,
         text,
         metadata: {
           factor,
           source: path.relative(path.resolve(folderPath, '../..'), source),
-          lang: 'en',
+          lang,
           chunkIndex,
           stemmed: false,
         },
@@ -97,5 +101,19 @@ export const parseMarkdownFolder = (folderPath: string): DocumentChunk[] => {
   return documents;
 };
 
-export const loadStemmedCorpus = (folderPath: string): DocumentChunk[] =>
-  stemChunks(parseMarkdownFolder(folderPath));
+export const loadStemmedCorpus = (
+  corpusRoot = path.resolve(process.cwd(), 'data/12factor'),
+  langs: readonly string[] = CORPUS_LANGS,
+): DocumentChunk[] => {
+  const documents: DocumentChunk[] = [];
+
+  for (const lang of langs) {
+    const folderPath = path.join(corpusRoot, lang);
+    if (!fs.existsSync(folderPath)) {
+      continue;
+    }
+    documents.push(...parseMarkdownFolder(folderPath, lang));
+  }
+
+  return stemChunks(documents);
+};

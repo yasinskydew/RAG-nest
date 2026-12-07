@@ -11,8 +11,8 @@ export const chromaClientProvider = {
   inject: [ConfigService],
   useFactory: async (config: ConfigService): Promise<ChromaClient> => {
     const client = new ChromaClient({
-      host: config.get<string>('CHROMA_HOST', 'localhost'),
-      port: Number(config.get<string | number>('CHROMA_PORT', 8000)),
+      host: config.get<string>('chroma.host', 'localhost'),
+      port: Number(config.get<number>('chroma.port', 8000)),
     });
 
     await client.heartbeat();
